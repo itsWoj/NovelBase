@@ -1,7 +1,7 @@
 *.py[cod]
 instance/
-zzz
-text
+zzz.py
+text.txt
 
 
 # Python virtual environment
