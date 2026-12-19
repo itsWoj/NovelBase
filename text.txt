@@ -1,4 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <title>NovelFinder</title>
+</head>
+<body>
 
+    <form class="search-bar" action="/" method="GET">
+        <input type="text" id="novel-search" name="q" placeholder="Search for novels...">
+        <button type="submit">Search</button>
+    </form>
+    <div> You searched for: {{query}}</div>
+    {# a comment #}
+</body>
+</html>
+
+
+
+from flask import Flask, request, render_template, url_for, redirect
+from markupsafe import escape
+
+
+app = Flask(__name__)
+
+@app.route("/")
+def index():
+    query = request.args.get('q' ,'')
+    return render_template("index.html", query=query)
+
+
+    
+    
 import requests
 from bs4 import BeautifulSoup
 
@@ -127,15 +158,3 @@ novel_data = {
 
 print(novel_data)
 
-/home/sekrap/Documents/VS Code/Noovelfinder/.venv/bin/python" "/home/sekrap/Documents/VS Code/Noovelfinder/sreaper.py"
-Status: 200
-URL: https://novelphoenix.com/
-Content type: text/html; charset=UTF-8
-
-Total unique novels: 36
-
-Novel page: https://novelphoenix.com/novel/surprisingly-enoughnot-common-sense-is-overpowered-in-a-cliche-cultivation-world
-Page title: Surprisingly Enough(NOT), Common Sense Is Overpowered in a Cliché Cultivation World - Novel Phoenix
-Title: Surprisingly Enough(NOT), Common Sense Is Overpowered in a Cliché Cultivation World
-Author: PlumBlossom
-{'title': 'Surprisingly Enough(NOT), Common Sense Is Overpowered in a Cliché Cultivation World', 'author': 'PlumBlossom', 'chapter_count': '133', 'status': 'Ongoing', 'genres': ['Action', 'Adventure', 'Fantasy', 'Isekai', 'Martial Arts', 'Supernatural'], 'synopsis': 'Ning finds himself reborn in the captivating world of cultivation. However, as he embarks on this new life, he gradually becomes aware of something amiss. It dawns on him that this realm revolves around a select few individuals, the so-called "protagonists," who endure underestimation and humiliation, only to rise and retaliate following the predictable patterns of clichéd cultivation novels. Suddenly, Ning has a breakthrough revelation: he is an "extra." Freed from the constraints of these clichéd rules that govern the world, he resolves to chart his own path towards immortality, steering clear of predictable tropes and stereotypes. Join Ning on an extraordinary journey as he harnesses his sharp intellect and vast knowledge to ascend to the pinnacle of the cultivation world. Discover howhe defies conventions, outsmarts adv

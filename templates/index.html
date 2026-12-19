@@ -9,7 +9,19 @@
         <input type="text" id="novel-search" name="q" placeholder="Search for novels...">
         <button type="submit">Search</button>
     </form>
-    <div> You searched for: {{query}}</div>
+    <div> You searched for: {{title}}</div>
     {# a comment #}
+
+    {% if novel %}
+        <h2><a href="{{ novel.url }}">{{ novel.title }}</a></h2>
+        <p>By {{ novel.author or "Unknown" }}</p>
+        {% if novel.chapter_count is not none %}
+            <p>{{ novel.chapter_count }} chapters</p>
+        {% endif %}
+        <p>{{ novel.genres | join(", ") }}</p>
+    {% elif searched %}
+        <p>Novel not found.</p>
+    {% endif %}
+
 </body>
 </html>
