@@ -1,0 +1,71 @@
+body {
+    margin: 0;
+    background: #faf8f0;
+    color: #53645e;
+    font: 16px/1.5 system-ui, sans-serif;
+}
+
+a { color: #17604e; text-decoration: none; }
+a:hover { text-decoration: underline; }
+header, .brand, form, nav, article { display: flex; align-items: center; }
+
+header {
+    justify-content: space-between;
+    padding: 22px 5%;
+    border-bottom: 1px solid #dedfd4;
+    font-size: 14px;
+}
+
+.brand, h1, h2 {
+    color: #163f36;
+    font-family: Georgia, serif;
+    line-height: 1.1;
+    letter-spacing: -.04em;
+}
+
+.brand { gap: 8px; font-size: 24px; font-weight: bold; }
+main { width: min(92%, 700px); margin: 9vh auto; text-align: center; }
+.book { width: min(60%, 270px); }
+h1 { font-size: clamp(2rem, 7vw, 4.5rem); margin: 16px 0 36px; }
+em { color: #22735a; font-weight: normal; }
+
+form, article {
+    background: white;
+    border: 1px solid #d8dfd6;
+    border-radius: 18px;
+    box-shadow: 0 10px 30px #163f360d;
+}
+
+form { padding: 8px 8px 8px 20px; gap: 12px; margin-bottom: 24px; }
+form:focus-within { outline: 2px solid #22735a; }
+input { flex: 1; min-width: 0; font: inherit; border: none; outline: none; }
+button {
+    border: none;
+    border-radius: 12px;
+    padding: 14px 28px;
+    background: #17604e;
+    color: white;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+button:hover { background: #103f35; }
+nav { justify-content: center; flex-wrap: wrap; gap: 10px; font-size: 14px; }
+nav a, article span { padding: 5px 12px; border-radius: 24px; background: #e8efe6; }
+nav a:hover { background: #dbe8da; text-decoration: none; }
+
+article { padding: 28px; gap: 28px; text-align: left; overflow-wrap: anywhere; }
+article img { width: 170px; border-radius: 8px; box-shadow: 0 6px 16px #163f3626; }
+h2 { margin: 0; font-size: 2rem; }
+article p { margin: 8px 0; }
+article span { display: inline-block; margin: 4px 4px 0 0; font-size: 13px; }
+article a { display: block; margin-top: 20px; font-weight: 600; }
+[role="alert"] { color: #953c20; }
+
+@media (max-width: 540px) {
+    .brand { font-size: 20px; }
+    button { padding: 12px 16px; }
+    form { gap: 6px; padding-left: 12px; }
+    article { flex-direction: column; text-align: center; padding: 20px; }
+}

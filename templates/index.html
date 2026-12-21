@@ -1,27 +1,56 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <title>NovelFinder</title>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% if title %}{{ title }} · {% endif %}NovelFinder</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
 </head>
 <body>
-
-    <form class="search-bar" action="/" method="GET">
-        <input type="text" id="novel-search" name="q" placeholder="Search for novels...">
-        <button type="submit">Search</button>
-    </form>
-    <div> You searched for: {{title}}</div>
-    {# a comment #}
-
-    {% if novel %}
-        <h2><a href="{{ novel.url }}">{{ novel.title }}</a></h2>
-        <p>By {{ novel.author or "Unknown" }}</p>
-        {% if novel.chapter_count is not none %}
-            <p>{{ novel.chapter_count }} chapters</p>
+    <header>
+        <a href="/" class="brand">
+            <img width="28" height="32" src="{{ url_for('static', filename='images/bookmark.svg') }}" alt="">
+            NovelFinder
+        </a>
+        <a href="https://novelphoenix.com/">NovelPhoenix ↗</a>
+    </header>
+    <main>
+        {% if not title %}
+        <img class="book" src="{{ url_for('static', filename='images/book.svg') }}" alt="">
         {% endif %}
-        <p>{{ novel.genres | join(", ") }}</p>
-    {% elif searched %}
-        <p>Novel not found.</p>
-    {% endif %}
-
+        <h1>Find your next <em>novel</em></h1>
+        <form action="/" role="search">
+            <img width="22" height="22" src="{{ url_for('static', filename='images/search.svg') }}" alt="">
+            <input type="search" name="q" value="{{ title }}" aria-label="Novel title" placeholder="Enter a novel title…" required>
+            <button>Search</button>
+        </form>
+        {% if error %}
+            <p role="alert">{{ error }}</p>
+        {% elif novel %}
+            <article>
+                {% if novel.cover_url %}
+                    <img src="{{ novel.cover_url }}" alt="Cover of {{ novel.title }}" onerror="this.hidden=true">
+                {% endif %}
+                <div>
+                    <h2>{{ novel.title }}</h2>
+                    <p>By {{ novel.author or "Unknown" }}</p>
+                    {% if novel.chapter_count is not none %}
+                        <p>{{ novel.chapter_count }} chapters</p>
+                    {% endif %}
+                    {% for genre in novel.genres %}<span>{{ genre }}</span>{% endfor %}
+                    <a href="{{ novel.url }}">Read on NovelPhoenix ↗</a>
+                </div>
+            </article>
+        {% elif title %}
+            <p>Novel not found. Check the spelling or try another title.</p>
+        {% else %}
+            <nav aria-label="Example searches">
+                Try
+                {% for example in ["Shadow Slave", "Lord of the Mysteries", "Reverend Insanity"] %}
+                    <a href="{{ url_for('index', q=example) }}">{{ example }}</a>
+                {% endfor %}
+            </nav>
+        {% endif %}
+    </main>
 </body>
 </html>

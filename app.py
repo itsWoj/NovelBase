@@ -3,8 +3,8 @@ from requests.exceptions import RequestException
 
 from scrapers.novelphoenix import novel_search
 
-
 app = Flask(__name__)
+
 
 @app.route("/")
 def index():
