@@ -2,6 +2,7 @@
 
 from bs4 import BeautifulSoup
 
+from scrapers import Blocked
 from scrapers.novelphoenix import fetch_page, parse_novel
 
 
@@ -35,4 +36,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except Blocked:
+        raise SystemExit("NovelPhoenix is disabled.") from None

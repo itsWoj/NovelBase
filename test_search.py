@@ -4,12 +4,25 @@ from unittest.mock import patch
 from requests import Timeout
 
 from app import app
+import requests
+from scrapers import SOURCES, Source
+from scrapers.novelphoenix import novel_search
 
 
-@patch("scrapers.novelphoenix.requests.get")
+@patch("requests.get")
 class SearchTests(TestCase):
     def search(self, title):
-        return app.test_client().get("/", query_string={"q": title}).get_data(as_text=True)
+        adapter = Source(
+            lambda q: novel_search(q, transport=requests.get),
+            frozenset({"search", "metadata"}),
+            True,
+        )
+        with patch.dict(SOURCES, fixture=adapter):
+            return (
+                app.test_client()
+                .get("/", query_string={"q": title})
+                .get_data(as_text=True)
+            )
 
     def test_empty_search(self, get):
         self.assertNotIn("Novel not found", self.search("  "))
@@ -28,7 +41,11 @@ class SearchTests(TestCase):
     def test_chapter_count(self, get):
         page = get.return_value
         page.url = "https://novelphoenix.com/novel/a-story"
-        for count, expected in [("1,234", "1234 chapters"), ("0", "0 chapters"), ("?", None)]:
+        for count, expected in [
+            ("1,234", "1234 chapters"),
+            ("0", "0 chapters"),
+            ("?", None),
+        ]:
             page.text = f"""
                 <h1 class="novel-title">A Story</h1>
                 <div class="header-stats">
@@ -50,7 +67,9 @@ class SearchTests(TestCase):
         page.text = title + '<div class="novel-cover"><img data-src="/story.jpg"></div>'
         self.assertIn('src="https://novelphoenix.com/story.jpg"', self.search("Story"))
 
-        page.text = title + '<meta property="og:image" content="//cdn.example/story.jpg">'
+        page.text = (
+            title + '<meta property="og:image" content="//cdn.example/story.jpg">'
+        )
         self.assertIn('src="https://cdn.example/story.jpg"', self.search("Story"))
 
         page.text = title

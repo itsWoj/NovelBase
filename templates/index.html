@@ -12,7 +12,7 @@
             <img width="28" height="32" src="{{ url_for('static', filename='images/bookmark.svg') }}" alt="">
             NovelFinder
         </a>
-        <a href="https://novelphoenix.com/">NovelPhoenix ↗</a>
+        <span>Offline demo</span>
     </header>
     <main>
         {% if not title %}
@@ -21,7 +21,7 @@
         <h1>Find your next <em>novel</em></h1>
         <form action="/" role="search">
             <img width="22" height="22" src="{{ url_for('static', filename='images/search.svg') }}" alt="">
-            <input type="search" name="q" value="{{ title }}" aria-label="Novel title" placeholder="Enter a novel title…" required>
+            <input type="search" name="q" maxlength="{{ limit }}" value="{{ title }}" aria-label="Novel title" placeholder="Enter a novel title…" required>
             <button>Search</button>
         </form>
         {% if error %}
@@ -29,7 +29,7 @@
         {% elif novel %}
             <article>
                 {% if novel.cover_url %}
-                    <img src="{{ novel.cover_url }}" alt="Cover of {{ novel.title }}" onerror="this.hidden=true">
+                    <img src="{{ novel.cover_url }}" alt="Cover of {{ novel.title }}">
                 {% endif %}
                 <div>
                     <h2>{{ novel.title }}</h2>
@@ -38,7 +38,6 @@
                         <p>{{ novel.chapter_count }} chapters</p>
                     {% endif %}
                     {% for genre in novel.genres %}<span>{{ genre }}</span>{% endfor %}
-                    <a href="{{ novel.url }}">Read on NovelPhoenix ↗</a>
                 </div>
             </article>
         {% elif title %}
@@ -46,7 +45,7 @@
         {% else %}
             <nav aria-label="Example searches">
                 Try
-                {% for example in ["Shadow Slave", "Lord of the Mysteries", "Reverend Insanity"] %}
+                {% for example in [example] %}
                     <a href="{{ url_for('index', q=example) }}">{{ example }}</a>
                 {% endfor %}
             </nav>
