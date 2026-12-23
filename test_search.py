@@ -17,7 +17,10 @@ class SearchTests(TestCase):
             frozenset({"search", "metadata"}),
             True,
         )
-        with patch.dict(SOURCES, fixture=adapter):
+        with (
+            patch.dict(app.config, SOURCE="fixture"),
+            patch.dict(SOURCES, fixture=adapter),
+        ):
             return (
                 app.test_client()
                 .get("/", query_string={"q": title})

@@ -12,7 +12,7 @@
             <img width="28" height="32" src="{{ url_for('static', filename='images/bookmark.svg') }}" alt="">
             NovelFinder
         </a>
-        <span>Offline demo</span>
+        <span>{{ "NovelPhoenix · Live" if live else "Offline demo" }}</span>
     </header>
     <main>
         {% if not title %}
@@ -38,16 +38,16 @@
                         <p>{{ novel.chapter_count }} chapters</p>
                     {% endif %}
                     {% for genre in novel.genres %}<span>{{ genre }}</span>{% endfor %}
+                    {% if live and novel.url %}<p><a href="{{ novel.url }}">View on NovelPhoenix ↗</a></p>{% endif %}
                 </div>
             </article>
-        {% elif title %}
-            <p>Novel not found. Check the spelling or try another title.</p>
         {% else %}
+            {% if title %}
+                <p>Novel not found. {{ "Check the full title and spelling." if live else "This is the offline demo." }}</p>
+            {% endif %}
             <nav aria-label="Example searches">
-                Try
-                {% for example in [example] %}
-                    <a href="{{ url_for('index', q=example) }}">{{ example }}</a>
-                {% endfor %}
+                {{ "Search by exact title. Try" if live else "Only one title is available. Try" }}
+                <a href="{{ url_for('index', q=example) }}">{{ example }}</a>
             </nav>
         {% endif %}
     </main>

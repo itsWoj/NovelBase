@@ -9,6 +9,8 @@ import sreaper
 
 class OfflineTests(TestCase):
     def setUp(self):
+        self.enterContext(patch.dict(app.config, SOURCE="fixture"))
+        self.enterContext(patch.dict(SOURCES, novelphoenix=Source(Mock(), frozenset())))
         self.client = app.test_client()
         network = patch("socket.socket.connect", side_effect=AssertionError("network"))
         self.connect = network.start()
@@ -22,6 +24,16 @@ class OfflineTests(TestCase):
         self.assertNotIn("https://", html)
         self.assertEqual([c[0] for c in CHAPTERS], ["tide-1", "tide-2", "tide-3"])
         self.assertTrue(all(t and b for _, t, b in CHAPTERS))
+
+    def test_demo_recovery(self):
+        from bs4 import BeautifulSoup
+
+        for path in ("/", "/?q=Shadow+Slave"):
+            page = self.client.get(path)
+            self.assertIn("Only one title is available", page.text)
+            link = BeautifulSoup(page.data, "html.parser").select_one("nav a")
+            self.assertEqual(link.text, TITLE)
+            self.assertIn("3 chapters", self.client.get(link["href"]).text)
 
     def test_invalid(self):
         with patch("app.search") as lookup:
@@ -95,3 +107,25 @@ class OfflineTests(TestCase):
             self.assertIn("Mystery", r.text)
             self.assertNotIn("Cover of", r.text)
             self.assertNotIn("chapters", r.text)
+
+
+class LiveTests(TestCase):
+    @patch("requests.get")
+    def test_metadata(self, get):
+        from contextlib import nullcontext
+
+        r = Response()
+        r.status_code = 200
+        r.url = BASE_URL + "/novel/river"
+        r.headers = {"Content-Type": "text/html"}
+        r.iter_content = Mock(return_value=[b'<h1 class="novel-title">River</h1>'])
+        get.return_value = nullcontext(r)
+        with patch.dict(app.config, SOURCE="novelphoenix"):
+            client = app.test_client()
+            self.assertIn("View on NovelPhoenix", client.get("/?q=River").text)
+            self.assertFalse(get.call_args.kwargs["allow_redirects"])
+            r.status_code = 302
+            self.assertEqual(client.get("/?q=River").status_code, 502)
+            r.status_code = 200
+            r.headers["Content-Type"] = "application/pdf"
+            self.assertEqual(client.get("/?q=River").status_code, 502)

@@ -38,7 +38,22 @@ def fixture(title):
     return None
 
 
-SOURCES = {"fixture": Source(fixture, frozenset({"search", "metadata"}), enabled=True)}
+def live_metadata(title):
+    from .novelphoenix import novel_search, metadata_request
+
+    result = novel_search(title, transport=metadata_request)
+    if result and not (result.get("cover_url") or "").startswith(
+        "https://novelphoenix.com/"
+    ):
+        result["cover_url"] = None
+    return result
+
+
+GRANTS = frozenset({"search", "metadata"})
+SOURCES = {
+    "fixture": Source(fixture, GRANTS, enabled=True),
+    "novelphoenix": Source(live_metadata, GRANTS, enabled=True),
+}
 
 
 def search(source, title):

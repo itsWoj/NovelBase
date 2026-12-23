@@ -1,4 +1,5 @@
 import re
+import requests
 from urllib.parse import urljoin, urlsplit
 
 from . import Blocked, ParseChanged
@@ -8,8 +9,30 @@ BASE_URL = "https://novelphoenix.com"
 Novel = dict[str, str | int | list[str] | None]
 
 
+def metadata_request(url, **options):
+    if not re.fullmatch(re.escape(BASE_URL) + r"/novel/[a-z0-9-]{1,200}", url):
+        raise Blocked
+    with requests.get(url, stream=True, **options) as response:
+        if response.status_code == 404:
+            return response
+        response.raise_for_status()
+        if (
+            response.status_code != 200
+            or response.headers.get("Content-Type", "").split(";")[0].lower()
+            != "text/html"
+        ):
+            raise ParseChanged
+        body = bytearray()
+        for chunk in response.iter_content(65536):
+            body.extend(chunk)
+            if len(body) > 4 * 1024 * 1024:
+                raise ParseChanged
+        response._content = bytes(body)
+        return response
+
+
 def fetch_page(path, *, transport=None):
-    """Offline diagnostic only. Production has no HTTP transport."""
+    """Require explicit transport so standalone diagnostics remain blocked."""
     if transport is None:
         raise Blocked
     return transport(

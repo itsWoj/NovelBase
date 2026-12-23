@@ -3,7 +3,7 @@
 **Local fixture** — The Clockwork Estuary, edition fixture/tide, created for this project. Local search and metadata only. The three synthetic chapter strings are internal test inputs. No cover, external calls, exports or public delivery. Disable the fixture and restart to withdraw it.
 
 ## Issue draft — Review the 1866 English edition of Alice’s Adventures in Wonderland
-Decision pending. Keep every live capability disabled, including NovelPhoenix.
+Decision pending. Keep every Wikisource capability disabled. On 2026-12-23 the owner requested local NovelPhoenix metadata lookup and same-host cover display. Provider permissions for further use remain unverified. No chapter or export access.
 
 1. Identify the [Lewis Carroll edition](https://en.wikisource.org/wiki/Alice%27s_Adventures_in_Wonderland_%281866%29) on English Wikisource, Wikimedia Foundation. Proposed endpoint is https://en.wikisource.org/w/api.php. Record exact revision, publisher, contributors and contact before approval.
 2. Verify [API policy](https://foundation.wikimedia.org/wiki/Policy:Wikimedia_Foundation_API_Usage_Guidelines), terms, robots, request limits, attribution, edition and transcription rights, retention and intended territories including Jamaica. Exclude illustrations. Edition identification alone cannot establish eligibility.
