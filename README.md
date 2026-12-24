@@ -1,8 +1,9 @@
 # NovelFinder
 
-Local Flask app with live NovelPhoenix title lookup. From a fresh checkout on Linux, use CPython 3.14.4 with venv and pip, a POSIX shell and network access for package installation. Start at the repository root with no existing .venv. No keys, environment settings, database or migrations are required.
+Search for an exact title on NovelPhoenix or browse the three-chapter offline demo. Save editions to one local SQLite library. This development app has no accounts or network access controls. Keep it on loopback.
 
 ## Setup
+Use Linux with CPython 3.14.4, venv, pip and a POSIX shell. From the root of a fresh checkout with no .venv, run the following commands. Package installation needs internet access.
 ```sh
 python3.14 --version
 python3.14 -m venv .venv
@@ -12,9 +13,9 @@ python -m pip check
 ```
 
 ## Test
-Run in the activated shell. These commands mirror GitHub Actions.
+These checks use synthetic responses and isolated databases.
 ```sh
-python -m compileall -q *.py scrapers
+python -m compileall -q *.py scrapers migrations
 python -m ruff check .
 python -m ruff format --check .
 python -m unittest discover -v
@@ -24,11 +25,16 @@ python -m unittest discover -v
 ```sh
 python -m flask --app app run --host 127.0.0.1 --port 5000
 ```
-Open http://127.0.0.1:5000/ and select **Return of the Runebound Professor**. Stop with Ctrl+C. Restart Flask after code changes. Keep the server local.
+Open http://127.0.0.1:5000/ and select **Return of the Runebound Professor** for live metadata. Search sends a normalized title to NovelPhoenix. A cover may load from that site. The provider uses exact URL slugs. Partial, misspelled or non-Latin titles can fail.
 
-Live mode sends a normalized title to NovelPhoenix and displays metadata with an optional same-host cover. Use the full title. Partial matches, spelling correction and non-Latin slugs are unsupported. No library, chapter retrieval or EPUB. No permission for public redistribution is implied.
+Choose **Explore the offline catalog**, then **The Clockwork Estuary**. Select **View details** and **Add to library**. Repeated saves refresh metadata without duplicating membership. Stop with Ctrl+C, restart and open **My library**. A new shell needs `. .venv/bin/activate`. Preview links expire after 30 minutes or a restart. Reopen saved items through the library.
 
-For offline mode start with `NOVELFINDER_SOURCE=fixture python -m flask --app app run` and try The Clockwork Estuary. Tests use mocks. Unknown or disabled sources return 403. Duplicate queries, nonprintable input or more than 200 characters return 400. Invalid provider pages return 502 and request failures return 503.
+## Local data and controls
+The Flask factory applies Alembic migrations at startup. The default file is instance/library.sqlite, excluded from Git. Set NOVELFINDER_DB to an absolute path to isolate a test library. Stop the server and back up the file before upgrades. Restore from backup if needed. No automatic downgrade. Every client reaching the service shares one owner.
+
+Set NOVELFINDER_SOURCE=fixture before starting for offline-only mode. From an activated shell, run `python -m flask --app app source novelphoenix off` to persistently block a provider, including saved details. Replace off with on after review. The fixture source name is fixture. Use the same database for both commands and server. A disabled source retains its saved rows.
+
+Only the original demo provides actual chapter titles. NovelPhoenix is metadata-only. No chapter content retrieval, downloads, EPUB or public deployment. The Wikisource candidate awaits [review](https://github.com/itsWoj/NovelBase/issues/1).
 
 ## License and scope
-Project code is under [Apache License 2.0](LICENSE). The synthetic story in scrapers/__init__.py is original local test material. Its prose and the existing SVG artwork are excluded from the code grant. Verify asset provenance before redistribution. No external book, cover or provider rights are granted. See [source review](SOURCE_REVIEW.md).
+Project code is under [Apache License 2.0](LICENSE). The original synthetic story is local test material. Its prose and existing SVGs are outside the code grant. Verify artwork provenance before distribution. No external book, cover or provider rights are granted. See [source review](SOURCE_REVIEW.md).

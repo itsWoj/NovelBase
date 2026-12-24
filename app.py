@@ -1,42 +1,177 @@
 import os
-from flask import Flask, render_template, request
-from requests.exceptions import RequestException
-from scrapers import Blocked, ParseChanged, TITLE, search
+import secrets
+from pathlib import Path
 
-app = Flask(__name__)
-app.config["SOURCE"] = os.environ.get("NOVELFINDER_SOURCE", "novelphoenix")
+import click
+from flask.cli import with_appcontext
+from flask import (
+    Flask,
+    current_app,
+    render_template,
+    request,
+    session,
+    abort,
+    redirect,
+    url_for,
+)
+from requests.exceptions import RequestException
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
+from itsdangerous import URLSafeTimedSerializer, BadData
+
+import library
+from catalog import describe
+from scrapers import Blocked, ParseChanged, TITLE, search, SOURCES
+
 LIMIT = 200
 
 
-@app.route("/")
+def database():
+    return current_app.extensions["library"]
+
+
+def policy(source):
+    if current_app.config["SOURCE"] == "fixture" and source != "fixture":
+        raise Blocked
+    with database().connect() as conn:
+        return library.rights(conn, source)
+
+
+def signer():
+    return URLSafeTimedSerializer(current_app.secret_key, salt="edition-v1")
+
+
+def csrf():
+    return session.setdefault("csrf", secrets.token_hex(24))
+
+
 def index():
     values = request.args.getlist("q")
     raw = values[0] if values else ""
+    source = request.args.get("source", current_app.config["SOURCE"])
+    live = source == "novelphoenix"
     title = raw.strip()
-    novel = error = None
-    status = 200
-    if len(values) > 1 or len(raw) > LIMIT or not raw.isprintable():
-        title = ""
-        error = f"Enter one title of up to {LIMIT} printable characters."
-        status = 400
-    elif title:
-        try:
-            novel = search(app.config.get("SOURCE"), title)
-        except Blocked:
-            error, status = "This source is disabled.", 403
-        except ParseChanged:
-            error, status = "The source page format changed.", 502
-        except RequestException:
-            app.logger.error("Source request failed")
-            error, status = "Search is temporarily unavailable. Please try again.", 503
-
-    live = app.config.get("SOURCE") == "novelphoenix"
+    novel = token = None
+    if (
+        len(values) > 1
+        or len(request.args.getlist("source")) > 1
+        or len(raw) > LIMIT
+        or not raw.isprintable()
+    ):
+        return error("Enter one title of up to 200 printable characters.", 400)
+    if title:
+        policy(source)
+        hit = search(source, title)
+        if hit:
+            novel = describe(policy(source), hit)
+            token = signer().dumps([source, hit])
     return render_template(
         "index.html",
         title=title,
         novel=novel,
-        error=error,
+        token=token,
         live=live,
+        source=source,
         example="Return of the Runebound Professor" if live else TITLE,
         limit=LIMIT,
-    ), status
+    )
+
+
+def preview(token):
+    try:
+        source, hit = signer().loads(token, max_age=1800)
+    except BadData:
+        abort(400)
+    return describe(policy(source), hit)
+
+
+def detail(token):
+    return render_template("detail.html", novel=preview(token), token=token)
+
+
+def add():
+    if not session.get("csrf") or not secrets.compare_digest(
+        session["csrf"].encode(), request.form.get("csrf", "").encode()
+    ):
+        return error("Form expired. Search again before saving.", 403)
+    item = preview(request.form.get("token", ""))
+    item_id = library.save(database(), item)
+    return redirect(url_for("saved", item_id=item_id), 303)
+
+
+def shelf():
+    entries = list(library.items(database()))
+    if current_app.config["SOURCE"] == "fixture":
+        entries = [(i, n if n and n.source == "fixture" else None) for i, n in entries]
+    return render_template("library.html", entries=entries)
+
+
+def saved(item_id):
+    rows = list(library.items(database(), item_id))
+    if not rows:
+        abort(404)
+    novel = rows[0][1]
+    policy(novel.source)
+    return render_template("detail.html", novel=novel, token=None)
+
+
+def error(message, status):
+    return render_template("error.html", message=message), status
+
+
+def unavailable(exc):
+    current_app.logger.error("Source or library request failed: %s", type(exc).__name__)
+    return error("Search or library is temporarily unavailable. Please try again.", 503)
+
+
+@click.command("source")
+@with_appcontext
+@click.argument("name", type=click.Choice(list(SOURCES)))
+@click.argument("state", type=click.Choice(["on", "off"]))
+def source_state(name, state):
+    with database().begin() as conn:
+        conn.execute(
+            text("UPDATE sources SET enabled=:enabled WHERE id=:name"),
+            dict(enabled=state == "on", name=name),
+        )
+    click.echo(f"{name}: {state}")
+
+
+def create_app(config=None):
+    application = Flask(__name__)
+    application.config.update(
+        SOURCE=os.environ.get("NOVELFINDER_SOURCE", "novelphoenix"),
+        DATABASE=os.environ.get(
+            "NOVELFINDER_DB", str(Path(application.instance_path) / "library.sqlite")
+        ),
+        SECRET_KEY=secrets.token_bytes(32),
+        SESSION_COOKIE_SAMESITE="Lax",
+        MAX_CONTENT_LENGTH=65536,
+    )
+    application.config.update(config or {})
+    path = application.config["DATABASE"]
+    Path(path).parent.mkdir(exist_ok=True, parents=True)
+    application.extensions["library"] = library.connect(path)
+    application.jinja_env.globals["csrf"] = csrf
+    application.add_url_rule("/", view_func=index)
+    application.add_url_rule("/search", view_func=index, endpoint="search_page")
+    application.add_url_rule("/editions/<token>", view_func=detail)
+    application.add_url_rule("/library", methods=["POST"], view_func=add)
+    application.add_url_rule("/library", view_func=shelf)
+    application.add_url_rule("/library/<int:item_id>", view_func=saved)
+    application.cli.add_command(source_state)
+    application.register_error_handler(
+        Blocked, lambda e: error("This source is disabled.", 403)
+    )
+    application.register_error_handler(
+        ParseChanged, lambda e: error("The source page format changed.", 502)
+    )
+    application.register_error_handler(
+        400, lambda e: error("Invalid or expired result. Search again.", 400)
+    )
+    application.register_error_handler(
+        404, lambda e: error("Library item or page not found.", 404)
+    )
+    application.register_error_handler(RequestException, unavailable)
+    application.register_error_handler(SQLAlchemyError, unavailable)
+    return application

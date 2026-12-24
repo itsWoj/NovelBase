@@ -1,55 +1,24 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{% if title %}{{ title }} · {% endif %}NovelFinder</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
-</head>
-<body>
-    <header>
-        <a href="/" class="brand">
-            <img width="28" height="32" src="{{ url_for('static', filename='images/bookmark.svg') }}" alt="">
-            NovelFinder
-        </a>
-        <span>{{ "NovelPhoenix · Live" if live else "Offline demo" }}</span>
-    </header>
-    <main>
-        {% if not title %}
-        <img class="book" src="{{ url_for('static', filename='images/book.svg') }}" alt="">
-        {% endif %}
-        <h1>Find your next <em>novel</em></h1>
-        <form action="/" role="search">
-            <img width="22" height="22" src="{{ url_for('static', filename='images/search.svg') }}" alt="">
-            <input type="search" name="q" maxlength="{{ limit }}" value="{{ title }}" aria-label="Novel title" placeholder="Enter a novel title…" required>
-            <button>Search</button>
-        </form>
-        {% if error %}
-            <p role="alert">{{ error }}</p>
-        {% elif novel %}
-            <article>
-                {% if novel.cover_url %}
-                    <img src="{{ novel.cover_url }}" alt="Cover of {{ novel.title }}">
-                {% endif %}
-                <div>
-                    <h2>{{ novel.title }}</h2>
-                    <p>By {{ novel.author or "Unknown" }}</p>
-                    {% if novel.chapter_count is not none %}
-                        <p>{{ novel.chapter_count }} chapters</p>
-                    {% endif %}
-                    {% for genre in novel.genres %}<span>{{ genre }}</span>{% endfor %}
-                    {% if live and novel.url %}<p><a href="{{ novel.url }}">View on NovelPhoenix ↗</a></p>{% endif %}
-                </div>
-            </article>
-        {% else %}
-            {% if title %}
-                <p>Novel not found. {{ "Check the full title and spelling." if live else "This is the offline demo." }}</p>
-            {% endif %}
-            <nav aria-label="Example searches">
-                {{ "Search by exact title. Try" if live else "Only one title is available. Try" }}
-                <a href="{{ url_for('index', q=example) }}">{{ example }}</a>
-            </nav>
-        {% endif %}
-    </main>
-</body>
-</html>
+{% extends "base.html" %}
+{% block content %}
+{% if not title %}<img class="book" src="{{ url_for('static',filename='images/book.svg') }}" alt="">{% endif %}
+<h1>Find your next <em>novel</em></h1>
+<form action="/" role="search">
+    <label for="source">Source</label>
+    <select id="source" name="source">
+        {% if config.SOURCE != "fixture" %}<option value="novelphoenix" {% if live %}selected{% endif %}>NovelPhoenix</option>{% endif %}
+        <option value="fixture" {% if not live %}selected{% endif %}>Offline demo</option>
+    </select>
+    <input type="search" name="q" maxlength="{{ limit }}" value="{{ title }}" aria-label="Novel title" placeholder="Enter a novel title…" required>
+    <button>Search</button>
+</form>
+{% if novel %}
+    {% include "card.html" %}
+{% else %}
+    {% if title %}<p>Novel not found. Check the full title and spelling.</p>{% endif %}
+    <nav aria-label="Example searches">
+        {{ "Search by exact title. Try" if live else "Only one title is available. Try" }}
+        <a href="{{ url_for('index',q=example,source=source) }}">{{ example }}</a>
+    </nav>
+    {% if live %}<p><a href="{{ url_for('index',source='fixture') }}">Explore the offline catalog</a></p>{% endif %}
+{% endif %}
+{% endblock %}

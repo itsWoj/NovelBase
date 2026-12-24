@@ -1,7 +1,11 @@
 """Only explicitly registered, enabled capabilities are available."""
 
 from dataclasses import dataclass
-from collections.abc import Callable
+from typing import Protocol
+
+
+class Lookup(Protocol):
+    def __call__(self, title: str, /) -> dict | None: ...
 
 
 class Blocked(Exception):
@@ -14,7 +18,7 @@ class ParseChanged(Exception):
 
 @dataclass(frozen=True)
 class Source:
-    lookup: Callable[[str], dict | None]
+    lookup: Lookup
     capabilities: frozenset[str]
     enabled: bool = False
 
@@ -51,7 +55,7 @@ def live_metadata(title):
 
 GRANTS = frozenset({"search", "metadata"})
 SOURCES = {
-    "fixture": Source(fixture, GRANTS, enabled=True),
+    "fixture": Source(fixture, GRANTS | {"catalog"}, enabled=True),
     "novelphoenix": Source(live_metadata, GRANTS, enabled=True),
 }
 

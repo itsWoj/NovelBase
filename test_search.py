@@ -3,10 +3,13 @@ from unittest.mock import patch
 
 from requests import Timeout
 
-from app import app
+from app import create_app
 import requests
 from scrapers import SOURCES, Source
 from scrapers.novelphoenix import novel_search
+
+
+app = create_app({"DATABASE": ":memory:"})
 
 
 @patch("requests.get")

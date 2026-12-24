@@ -1,10 +1,13 @@
 from unittest import TestCase
 from unittest.mock import Mock, patch
 from requests import Response
-from app import app
+from app import create_app
 from scrapers import TITLE, CHAPTERS, Blocked, Source, SOURCES, search
 from scrapers.novelphoenix import novel_search, BASE_URL
 import sreaper
+
+
+app = create_app({"DATABASE": ":memory:"})
 
 
 class OfflineTests(TestCase):

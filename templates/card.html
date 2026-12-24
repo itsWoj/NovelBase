@@ -1,0 +1,20 @@
+<article>
+    {% if novel.cover_url %}<img src="{{ novel.cover_url }}" alt="Cover of {{ novel.title }}">{% endif %}
+    <div>
+        <small>{{ "NovelPhoenix" if novel.source=="novelphoenix" else "Offline demo" }} · {{ novel.key }}</small>
+        <h2>{{ novel.title }}</h2>
+        <p>By {{ novel.author or "Unknown" }}</p>
+        <p>{{ (novel.chapter_count|string ~ " chapters") if novel.chapter_count is not none else "Chapter count unknown" }}</p>
+        {% for genre in novel.genres %}<span>{{ genre }}</span>{% endfor %}
+        <p>{{ "Catalog available" if novel.chapters else "Metadata only" }} · Downloads unavailable</p>
+        {% if novel.url %}<a href="{{ novel.url }}">View on NovelPhoenix ↗</a>{% endif %}
+        {% if token %}
+            {% if request.endpoint != "detail" %}<a href="{{ url_for('detail',token=token) }}">View details →</a>{% endif %}
+            <form method="post" action="{{ url_for('add') }}">
+                <input type="hidden" name="csrf" value="{{ csrf() }}">
+                <input type="hidden" name="token" value="{{ token }}">
+                <button>Add to library</button>
+            </form>
+        {% endif %}
+    </div>
+</article>

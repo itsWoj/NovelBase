@@ -1,0 +1,123 @@
+from unittest import TestCase
+from unittest.mock import patch
+from bs4 import BeautifulSoup
+from app import create_app
+from scrapers import TITLE
+
+
+class WebTests(TestCase):
+    def setUp(self):
+        self.app = create_app(
+            {"DATABASE": ":memory:", "SOURCE": "novelphoenix", "TESTING": True}
+        )
+        self.addCleanup(self.app.extensions["library"].dispose)
+        self.client = self.app.test_client()
+        self.enterContext(
+            patch(
+                "socket.socket.connect",
+                side_effect=AssertionError("unexpected network"),
+            )
+        )
+
+    def sample(self):
+        page = self.client.get(
+            "/search", query_string={"q": TITLE, "source": "fixture"}
+        )
+        soup = BeautifulSoup(page.data, "html.parser")
+        return soup.select_one('a[href^="/editions/"]')["href"], {
+            x["name"]: x["value"] for x in soup.select("input[type=hidden]")
+        }
+
+    def test_save(self):
+        self.assertIn("library is empty", self.client.get("/library").text)
+        url, data = self.sample()
+        self.assertIn("Low Water", self.client.get(url).text)
+        paths = []
+        for _ in range(2):
+            r = self.client.post("/library", data=data)
+            self.assertEqual(r.status_code, 303)
+            paths.append(r.location)
+        self.assertEqual(paths[0], paths[1])
+        self.assertEqual(self.client.get("/library").text.count(TITLE), 1)
+        self.assertIn("Turning", self.client.get(paths[0]).text)
+        self.assertEqual(self.client.get("/library/999").status_code, 404)
+
+    def test_token(self):
+        url, data = self.sample()
+        self.assertEqual(
+            self.app.test_client().post("/library", data=data).status_code, 403
+        )
+        self.assertEqual(
+            self.client.post("/library", data=dict(data, token="bad")).status_code, 400
+        )
+        with patch("time.time", return_value=2200000000):
+            self.assertEqual(self.client.get(url).status_code, 400)
+        self.assertIn("library is empty", self.client.get("/library").text)
+
+    def test_kill_switch(self):
+        url, data = self.sample()
+        path = self.client.post("/library", data=data).location
+        cmd = self.app.test_cli_runner()
+        result = cmd.invoke(args=["source", "fixture", "off"])
+        self.assertEqual(result.exit_code, 0, result.exception)
+        for page in (url, path, "/?source=fixture&q=test", "/?source=unknown&q=a"):
+            self.assertEqual(self.client.get(page).status_code, 403)
+        self.assertEqual(self.client.post("/library", data=data).status_code, 403)
+        self.assertNotIn(TITLE, self.client.get("/library").text)
+        self.assertEqual(cmd.invoke(args=["source", "fixture", "on"]).exit_code, 0)
+        self.assertIn(TITLE, self.client.get(path).text)
+
+    def test_metadata_label(self):
+        with patch(
+            "app.search",
+            return_value=dict(
+                title="River",
+                url="https://novelphoenix.com/novel/river",
+                chapter_count=0,
+            ),
+        ):
+            r = self.client.get("/?q=River")
+            self.assertIn("Metadata only", r.text)
+            self.assertIn("0 chapters", r.text)
+            self.assertNotIn("Low Water", r.text)
+        self.assertEqual(
+            self.client.get("/?q=a&source=fixture&source=fixture").status_code, 400
+        )
+
+    def test_offline_mode_is_enforced(self):
+        with patch.dict(self.app.config, SOURCE="fixture"):
+            self.assertEqual(
+                self.client.get("/?source=novelphoenix&q=River").status_code, 403
+            )
+
+    def test_failure(self):
+        from sqlalchemy.exc import SQLAlchemyError
+
+        _, data = self.sample()
+        with (
+            patch("library.save", side_effect=SQLAlchemyError("private detail")),
+            self.assertLogs(self.app.logger, level="ERROR"),
+        ):
+            r = self.client.post("/library", data=data)
+            self.assertEqual(r.status_code, 503)
+            self.assertNotIn("private detail", r.text)
+        self.assertIn("library is empty", self.client.get("/library").text)
+
+    def test_shared_after_restart(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        path = Path(self.enterContext(TemporaryDirectory())) / "library.sqlite"
+        conf = {"DATABASE": path, "SOURCE": "fixture"}
+        first = create_app(conf)
+        self.client = first.test_client()
+        _, data = self.sample()
+        location = self.client.post("/library", data=data).location
+        first.extensions["library"].dispose()
+        restarted = create_app(conf)
+        self.addCleanup(restarted.extensions["library"].dispose)
+        second = restarted.test_client()
+        third = restarted.test_client()
+        for client in (second, third):
+            self.assertIn(TITLE, client.get("/library").text)
+            self.assertIn("Low Water", client.get(location).text)

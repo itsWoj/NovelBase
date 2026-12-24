@@ -69,3 +69,17 @@ article a { display: block; margin-top: 20px; font-weight: 600; }
     form { gap: 6px; padding-left: 12px; }
     article { flex-direction: column; text-align: center; padding: 20px; }
 }
+
+.shelf, .entry { background: #e8efe6; border-radius: 12px; padding: 10px 16px; }
+.entry, section { display: block; text-align: left; margin: 16px 0; padding: 22px; overflow-wrap: anywhere; }
+.entry strong { display: block; font: bold 24px Georgia, serif; }
+select { font: inherit; color: #17604e; background: white; border: 1px solid #bccbc1; padding: 8px; border-radius: 8px; }
+article form { margin: 18px 0 0; padding: 0; border: none; box-shadow: none; }
+li { padding: 12px; border-bottom: 1px solid #dedfd4; }
+:focus-visible { outline: 3px solid #22735a; outline-offset: 2px; }
+@media (max-width: 640px) {
+    form[role=search] { display: grid; grid-template-columns: minmax(0,1fr) auto; text-align: left; }
+    select { grid-column: 2; grid-row: 1; }
+    input { width: 100%; }
+    .book { max-height: 150px; }
+}

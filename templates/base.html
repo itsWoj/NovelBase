@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="referrer" content="no-referrer">
+    <title>{% if title %}{{ title }} · {% endif %}NovelFinder</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+</head>
+<body>
+    <header>
+        <a href="/" class="brand">
+            <img width="28" height="32" src="{{ url_for('static', filename='images/bookmark.svg') }}" alt="">
+            NovelFinder
+        </a>
+        <a class="shelf" href="{{ url_for('shelf') }}">My library</a>
+    </header>
+    <main>{% block content %}{% endblock %}</main>
+</body>
+</html>

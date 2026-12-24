@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>My <em>library</em></h1>
+{% for id,book in entries %}
+{% if book %}
+<a class="entry" href="{{ url_for('saved',item_id=id) }}">
+    <strong>{{ book.title }}</strong>
+    {{ book.author or "Unknown" }} · {{ "Offline demo" if book.source=="fixture" else "NovelPhoenix" }} · {{ book.key }}
+</a>
+{% else %}<p>Saved edition unavailable · Source disabled</p>{% endif %}
+{% else %}<p>Your library is empty.</p>{% endfor %}
+<p><a href="/">Find a novel →</a></p>
+{% endblock %}
