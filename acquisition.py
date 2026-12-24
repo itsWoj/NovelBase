@@ -5,7 +5,7 @@ import json
 import re
 from dataclasses import dataclass
 from sqlalchemy import text
-from library import OWNER, rights
+from library import OWNER, rights, next_id
 from scrapers import SOURCES, CHAPTERS, Blocked
 
 MAX_RANGE = 25
@@ -115,7 +115,8 @@ def enqueue(engine, item, first, last, version, key):
             raise Invalid("Chapter quota exceeded.", 429)
         job = sql(
             c,
-            "INSERT INTO jobs(item,request_key,catalog,first,last) VALUES(:item,:key,:version,:first,:last) RETURNING id",
+            "INSERT INTO jobs(id,item,request_key,catalog,first,last) VALUES(:id,:item,:key,:version,:first,:last) RETURNING id",
+            id=next_id(c, "jobs"),
             item=item,
             key=key,
             version=version,

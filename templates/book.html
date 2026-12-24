@@ -1,0 +1,25 @@
+{% if allowed %}
+<section id="book">
+    <h2>EPUB</h2>
+    <p>{{ acquired|length }} of {{ cat.rows|length }} chapters saved{% if gaps %} · Missing {{ gaps|join(', ') }}{% endif %}</p>
+    {% if published %}
+        <a class="shelf" href="{{ url_for('book',item_id=item_id) }}">Download {% if published.stale %}previous {% endif %}EPUB</a>
+        {% if published.stale %}<p>Rebuild to include newly saved chapters.</p>{% endif %}
+    {% endif %}
+    {% if acquired %}
+    <form method="post" action="{{ url_for('book',item_id=item_id) }}">
+        <input type="hidden" name="csrf" value="{{ csrf() }}">
+        {% if gaps %}<label><input type="checkbox" name="partial" value="yes" required> Include only the saved chapters</label>{% endif %}
+        <button>{{ "Rebuild" if published else "Build" }} EPUB</button>
+    </form>
+    {% endif %}
+</section>
+{% endif %}
+<details>
+    <summary>Remove from library</summary>
+    <form method="post" action="{{ url_for('remove',item_id=item_id) }}">
+        <input type="hidden" name="csrf" value="{{ csrf() }}">
+        <label><input type="checkbox" name="confirm" value="yes" required> Remove this entry, its saved chapters and its EPUB from this library</label>
+        <button>Confirm removal</button>
+    </form>
+</details>

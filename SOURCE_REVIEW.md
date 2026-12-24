@@ -11,3 +11,7 @@ Decision pending. Keep every Wikisource capability disabled. On 2026-12-23 the o
 4. Require fixed hosts, bounded requests and allow/deny tests before integration. No text acquired.
 5. Review quarterly and on policy changes or complaints. Disable on expiry.
 6. On revocation disable immediately, stop pending work and serving, and review derived copies and backups before any reactivation.
+
+## 2026-12-24 · Local EPUB scope
+
+Only the project's original tide-v1 demo is enabled for local EPUB creation. The review did not establish NovelPhoenix permission to retrieve chapters, store text or export. Its [robots.txt](https://novelphoenix.com/robots.txt) includes a general search signal but disallows ChatGPT-User and GPTBot. Separate terms were not verified. No automated chapter or catalog test was run. Existing user-initiated metadata lookup is unchanged. Seek explicit provider permission or a licensed feed before extending it.

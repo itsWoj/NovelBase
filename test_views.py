@@ -192,3 +192,31 @@ class WebTests(TestCase):
         self.assertEqual(
             self.client.post("/library/1/jobs", data=data).status_code, 403
         )
+
+    def test_book_flow(self):
+        import worker
+
+        path, data = self.range_form()
+        book = path.removesuffix("jobs") + "epub"
+        remove = path.removesuffix("jobs") + "remove"
+        self.assertEqual(self.client.post(book).status_code, 403)
+        self.assertEqual(self.client.get(book).status_code, 404)
+        self.client.post(path, data=dict(data, last="1"))
+        self.assertEqual(
+            self.client.post(remove, data=dict(data, confirm="yes")).status_code, 409
+        )
+        worker.step(self.app.extensions["library"])
+        self.assertEqual(self.client.post(book, data=data).status_code, 409)
+        page = self.client.post(
+            book, data=dict(data, partial="yes"), follow_redirects=True
+        )
+        self.assertIn("Download EPUB", page.text)
+        self.assertIn("Missing 2, 3", page.text)
+        download = self.client.get(book)
+        self.assertEqual(download.mimetype, "application/epub+zip")
+        self.assertTrue(download.data.startswith(b"PK"))
+        self.assertEqual(self.client.post(remove, data=data).status_code, 400)
+        self.assertEqual(
+            self.client.post(remove, data=dict(data, confirm="yes")).status_code, 303
+        )
+        self.assertEqual(self.client.get(book).status_code, 404)

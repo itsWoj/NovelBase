@@ -34,7 +34,7 @@ The Flask factory applies Alembic migrations at startup. The default file is ins
 
 Set NOVELFINDER_SOURCE=fixture before starting for offline-only mode. From an activated shell, run `python -m flask --app app source novelphoenix off` to persistently block a provider, including saved details. Replace off with on after review. The fixture source name is fixture. Use the same database for both commands and server. A disabled source retains its saved rows.
 
-Only the original demo provides actual chapter titles. NovelPhoenix is metadata-only. Chapter acquisition is local to the original demo. No third-party chapter downloads, EPUB or public deployment. The Wikisource candidate awaits [review](https://github.com/itsWoj/NovelBase/issues/1).
+Only the original demo provides actual chapter titles. NovelPhoenix is metadata-only. Chapter acquisition is local to the original demo. No third-party chapter downloads or public deployment. The Wikisource candidate awaits [review](https://github.com/itsWoj/NovelBase/issues/1).
 
 ## License and scope
 Project code is under [Apache License 2.0](LICENSE). The original synthetic story is local test material. Its prose and existing SVGs are outside the code grant. Verify artwork provenance before distribution. No external book, cover or provider rights are granted. See [source review](SOURCE_REVIEW.md).
@@ -55,3 +55,11 @@ The worker copies only this original story's text into SQLite. No chapter reques
 Each successful chapter is committed separately. Cancel preserves saved chapters. After a failure or cancellation select the range again to retry missing entries. Existing chapters with matching revision and evidence are skipped. Transient errors allow three attempts with waits of two and four seconds. Invalid or empty text fails without retries. Source disablement blocks active work. Re-enabling does not restart blocked jobs.
 
 Local limits are 25 chapters per request, 250 stored per owner, one active job per library item and 256 KiB per input chapter. The demo has only three chapters. Do not edit stored rows by hand. Back up the database with both processes stopped.
+
+## Build a local EPUB
+
+Use the Linux x86-64 setup above. The pinned packages include EPUBCheck 5.4.0 and its private Java runtime. Back up the stopped database before opening the updated app. Migration 003 adds one validated EPUB per library item.
+
+Open the saved demo, save a range and choose **Build EPUB**. Confirm if chapters are missing. The book includes all saved chapters in source order. After saving more, choose **Rebuild EPUB**. Builds run on request from SQLite without a provider call. The previous eligible download remains available if validation fails. Retry from the edition page. Downloaded copies are independent of the library.
+
+**Remove from library** requires confirmation. Cancel active work first. This removes membership, its EPUB, job history and unshared stored chapters. It cannot recall downloaded copies. No external source has export access. See [the source review](SOURCE_REVIEW.md).

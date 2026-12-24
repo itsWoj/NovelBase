@@ -10,6 +10,13 @@ from scrapers import SOURCES, Blocked, GRANTS
 OWNER = 1
 
 
+def next_id(conn, table):
+    return conn.execute(
+        text("UPDATE counters SET value=value+1 WHERE name=:name RETURNING value"),
+        {"name": table},
+    ).scalar_one()
+
+
 def connect(path):
     engine = create_engine(URL.create("sqlite", database=str(path)))
 
@@ -71,18 +78,22 @@ def save(engine, item):
                 dict(edition=edition, key=key, position=position, title=title),
             )
         args = dict(owner=OWNER, edition=edition)
-        conn.execute(
-            text(
-                "INSERT INTO library_items(owner,edition) VALUES(:owner,:edition) ON CONFLICT(owner,edition) DO NOTHING"
-            ),
-            args,
-        )
-        return conn.execute(
+        existing = conn.execute(
             text(
                 "SELECT id FROM library_items WHERE owner=:owner AND edition=:edition"
             ),
             args,
-        ).scalar_one()
+        ).scalar()
+        if existing is not None:
+            return existing
+        key = next_id(conn, "library_items")
+        conn.execute(
+            text(
+                "INSERT INTO library_items(id,owner,edition) VALUES(:id,:owner,:edition)"
+            ),
+            dict(args, id=key),
+        )
+        return key
 
 
 def items(engine, item_id=None):

@@ -1,4 +1,6 @@
 import os
+from io import BytesIO
+import exports
 import secrets
 from pathlib import Path
 
@@ -12,6 +14,7 @@ from flask import (
     session,
     abort,
     redirect,
+    send_file,
     url_for,
 )
 from requests.exceptions import RequestException
@@ -117,11 +120,28 @@ def saved(item_id):
         abort(404)
     novel = rows[0][1]
     policy(novel.source)
-    context = {}
+    context = {"item_id": item_id}
     if novel.chapters:
         try:
             cat, acquired, progress = aq.overview(database(), item_id)
+            with database().connect() as c:
+                allowed = (
+                    aq.sql(
+                        c,
+                        "SELECT export_epub FROM rights_records WHERE source='fixture'",
+                    ).scalar()
+                    == 1
+                )
+                published = aq.sql(
+                    c,
+                    "SELECT version,manifest,version < manifest_version AS stale FROM exports JOIN library_items ON item=id WHERE item=:i AND catalog=:v",
+                    i=item_id,
+                    v=cat.version,
+                ).first()
             context = dict(
+                allowed=allowed,
+                published=published,
+                gaps=[pos for pos, key, _ in cat.rows if key not in acquired],
                 cat=cat,
                 acquired=acquired,
                 progress=progress,
@@ -129,8 +149,36 @@ def saved(item_id):
                 request_key=secrets.token_hex(16),
             )
         except Blocked:
-            context = dict(restricted=True)
+            context["restricted"] = True
     return render_template("detail.html", novel=novel, token=None, **context)
+
+
+def book(item_id):
+    if request.method == "POST":
+        check_form()
+        try:
+            exports.publish(database(), item_id, request.form.get("partial") == "yes")
+        except aq.Invalid as exc:
+            return render_template(
+                "error.html", message=str(exc), retry=item_id
+            ), exc.status
+        return redirect(url_for("saved", item_id=item_id, _anchor="book"), 303)
+    response = send_file(
+        BytesIO(exports.download(database(), item_id)),
+        mimetype="application/epub+zip",
+        as_attachment=True,
+        download_name=f"novelfinder-{item_id}.epub",
+    )
+    response.headers["Cache-Control"] = "private, no-store"
+    return response
+
+
+def remove(item_id):
+    check_form()
+    if request.form.get("confirm") != "yes":
+        raise aq.Invalid("Confirm removal first.")
+    exports.remove(database(), item_id)
+    return redirect(url_for("shelf"), 303)
 
 
 def start_job(item_id):
@@ -216,6 +264,12 @@ def create_app(config=None):
     application.register_error_handler(aq.Invalid, lambda e: error(str(e), e.status))
     application.register_error_handler(
         403, lambda e: error("Form expired. Refresh and try again.", 403)
+    )
+    application.add_url_rule(
+        "/library/<int:item_id>/epub", methods=["GET", "POST"], view_func=book
+    )
+    application.add_url_rule(
+        "/library/<int:item_id>/remove", methods=["POST"], view_func=remove
     )
     application.cli.add_command(source_state)
     application.register_error_handler(
