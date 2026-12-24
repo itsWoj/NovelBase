@@ -1,0 +1,49 @@
+<section id="acquisition">
+<h2>Chapter catalog</h2>
+<ol>{% for key,name in novel.chapters %}
+<li id="{{ key }}">{{ name }}{% if key in acquired|default([]) %} <strong> · Saved</strong>{% endif %}</li>
+{% endfor %}</ol>
+{% if token %}
+<p>Add this edition to your library to save chapters.</p>
+{% elif restricted %}
+<p>Chapter storage is disabled for this edition.</p>
+{% else %}
+{% set active = progress and progress.job.state in ("queued","running") %}
+{% if progress %}
+<div role="status" {% if active %}data-active{% endif %}>
+<h3>Chapters {{ progress.job.first }}–{{ progress.job.last }} · {{ progress.job.state|capitalize }}</h3>
+<progress max="{{ progress.total }}" value="{{ progress.done }}" aria-label="Chapters available"></progress>
+<p>{{ progress.done }} of {{ progress.total }} available</p>
+{% for part in progress.parts %}
+<div>{{ part.position }}. {{ part.title }} · {{ "Already saved" if part.state=="skipped" else part.state|capitalize }}
+{% if part.error %} · {{ part.error }} (attempt {{ part.attempts }}){% endif %}</div>
+{% endfor %}
+</div>
+{% endif %}
+{% if active %}
+<p>Keep the local worker running. Progress updates automatically.</p>
+<form method="post" action="{{ url_for('cancel_job',job_id=progress.job.id) }}">
+<input type="hidden" name="csrf" value="{{ csrf() }}">
+<button>Cancel job</button>
+</form>
+<script src="{{ url_for('static',filename='progress.js') }}" defer></script>
+{% else %}
+<h3>Save chapters locally</h3>
+<p>Both endpoints are included. Already saved chapters are skipped.</p>
+<form class="range" method="post" action="{{ url_for('start_job',item_id=item_id) }}">
+<input type="hidden" name="csrf" value="{{ csrf() }}">
+<input type="hidden" name="version" value="{{ cat.version }}">
+<input type="hidden" name="key" value="{{ request_key }}">
+{% for field,label in [('first','From'),('last','Through')] %}
+<label>{{ label }}
+<select name="{{ field }}">
+{% for pos,key,name in cat.rows %}
+<option value="{{ pos }}" {% if field=='last' and loop.last %}selected{% endif %}>{{ pos }}. {{ name }}</option>
+{% endfor %}
+</select></label>
+{% endfor %}
+<button>Save chapters</button>
+</form>
+{% endif %}
+{% endif %}
+</section>

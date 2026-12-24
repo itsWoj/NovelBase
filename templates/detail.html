@@ -3,7 +3,6 @@
 <h1>{{ "Edition details" if token else "In your library" }}</h1>
 {% include "card.html" %}
 {% if novel.chapters %}
-<section><h2>Chapter catalog</h2>
-<ol>{% for key,name in novel.chapters %}<li id="{{ key }}">{{ name }}</li>{% endfor %}</ol></section>
+{% include "acquisition.html" %}
 {% endif %}
 {% endblock %}

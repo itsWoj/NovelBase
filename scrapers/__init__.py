@@ -55,7 +55,9 @@ def live_metadata(title):
 
 GRANTS = frozenset({"search", "metadata"})
 SOURCES = {
-    "fixture": Source(fixture, GRANTS | {"catalog"}, enabled=True),
+    "fixture": Source(
+        fixture, GRANTS | {"catalog", "fetch_text", "store_text"}, enabled=True
+    ),
     "novelphoenix": Source(live_metadata, GRANTS, enabled=True),
 }
 

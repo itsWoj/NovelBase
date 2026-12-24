@@ -19,6 +19,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from itsdangerous import URLSafeTimedSerializer, BadData
 
+import acquisition as aq
 import library
 from catalog import describe
 from scrapers import Blocked, ParseChanged, TITLE, search, SOURCES
@@ -89,11 +90,15 @@ def detail(token):
     return render_template("detail.html", novel=preview(token), token=token)
 
 
-def add():
+def check_form():
     if not session.get("csrf") or not secrets.compare_digest(
         session["csrf"].encode(), request.form.get("csrf", "").encode()
     ):
-        return error("Form expired. Search again before saving.", 403)
+        abort(403)
+
+
+def add():
+    check_form()
     item = preview(request.form.get("token", ""))
     item_id = library.save(database(), item)
     return redirect(url_for("saved", item_id=item_id), 303)
@@ -112,7 +117,37 @@ def saved(item_id):
         abort(404)
     novel = rows[0][1]
     policy(novel.source)
-    return render_template("detail.html", novel=novel, token=None)
+    context = {}
+    if novel.chapters:
+        try:
+            cat, acquired, progress = aq.overview(database(), item_id)
+            context = dict(
+                cat=cat,
+                acquired=acquired,
+                progress=progress,
+                item_id=item_id,
+                request_key=secrets.token_hex(16),
+            )
+        except Blocked:
+            context = dict(restricted=True)
+    return render_template("detail.html", novel=novel, token=None, **context)
+
+
+def start_job(item_id):
+    check_form()
+    fields = ("first", "last", "version", "key")
+    if any(len(request.form.getlist(f)) != 1 for f in fields):
+        raise aq.Invalid("Submit one complete range.")
+    aq.enqueue(database(), item_id, *(request.form[f] for f in fields))
+    return redirect(url_for("saved", item_id=item_id, _anchor="acquisition"), 303)
+
+
+def cancel_job(job_id):
+    check_form()
+    with database().connect() as conn:
+        item = aq.lookup(conn, job_id).item
+    aq.cancel(database(), job_id)
+    return redirect(url_for("saved", item_id=item, _anchor="acquisition"), 303)
 
 
 def error(message, status):
@@ -134,6 +169,19 @@ def source_state(name, state):
             text("UPDATE sources SET enabled=:enabled WHERE id=:name"),
             dict(enabled=state == "on", name=name),
         )
+        if state == "off":
+            active = (
+                aq.sql(
+                    conn,
+                    """SELECT j.id FROM jobs j JOIN library_items l ON j.item=l.id
+                JOIN editions e ON e.id=l.edition WHERE e.source=:name AND j.state IN ('running','queued')""",
+                    name=name,
+                )
+                .scalars()
+                .all()
+            )
+            for job in active:
+                aq.stop(conn, job, "blocked")
     click.echo(f"{name}: {state}")
 
 
@@ -159,6 +207,16 @@ def create_app(config=None):
     application.add_url_rule("/library", methods=["POST"], view_func=add)
     application.add_url_rule("/library", view_func=shelf)
     application.add_url_rule("/library/<int:item_id>", view_func=saved)
+    application.add_url_rule(
+        "/library/<int:item_id>/jobs", methods=["POST"], view_func=start_job
+    )
+    application.add_url_rule(
+        "/jobs/<int:job_id>/cancel", methods=["POST"], view_func=cancel_job
+    )
+    application.register_error_handler(aq.Invalid, lambda e: error(str(e), e.status))
+    application.register_error_handler(
+        403, lambda e: error("Form expired. Refresh and try again.", 403)
+    )
     application.cli.add_command(source_state)
     application.register_error_handler(
         Blocked, lambda e: error("This source is disabled.", 403)

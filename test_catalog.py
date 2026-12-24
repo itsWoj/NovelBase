@@ -30,4 +30,5 @@ class CatalogTests(TestCase):
 
     def test_factory(self):
         app = create_app({"SOURCE": "fixture", "DATABASE": ":memory:"})
+        self.addCleanup(app.extensions["library"].dispose)
         self.assertIn(TITLE, app.test_client().get("/").text)

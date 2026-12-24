@@ -1,6 +1,6 @@
 # Phase 0 source review · 2026-12-23
 
-**Local fixture** — The Clockwork Estuary, edition fixture/tide, created for this project. Local search, metadata and ordered catalog only. The three synthetic chapter strings are internal test inputs. No cover, external calls, exports or public delivery. Disable the fixture and restart to withdraw it.
+**Local fixture** — The Clockwork Estuary, edition fixture/tide, created for this project. Local search, metadata, ordered catalog and local acquisition of the original three demo chapters only. Revision tide-v1. Bump the revision before changing fixture text. The three synthetic chapter strings are internal test inputs. No cover, external calls, exports or public delivery. Disable the fixture and restart to withdraw it.
 
 ## [Issue #1](https://github.com/itsWoj/NovelBase/issues/1) — Review the 1866 English edition of Alice’s Adventures in Wonderland
 Decision pending. Keep every Wikisource capability disabled. On 2026-12-23 the owner requested local NovelPhoenix metadata lookup and same-host cover display. Provider permissions for further use remain unverified. No chapter or export access.

@@ -132,3 +132,7 @@ class LiveTests(TestCase):
             r.status_code = 200
             r.headers["Content-Type"] = "application/pdf"
             self.assertEqual(client.get("/?q=River").status_code, 502)
+
+
+def tearDownModule():
+    app.extensions["library"].dispose()

@@ -6,7 +6,7 @@
         <p>By {{ novel.author or "Unknown" }}</p>
         <p>{{ (novel.chapter_count|string ~ " chapters") if novel.chapter_count is not none else "Chapter count unknown" }}</p>
         {% for genre in novel.genres %}<span>{{ genre }}</span>{% endfor %}
-        <p>{{ "Catalog available" if novel.chapters else "Metadata only" }} · Downloads unavailable</p>
+        <p>{{ "Catalog available" if novel.chapters else "Metadata only" }}{% if not novel.chapters %} · Downloads unavailable{% endif %}</p>
         {% if novel.url %}<a href="{{ novel.url }}">View on NovelPhoenix ↗</a>{% endif %}
         {% if token %}
             {% if request.endpoint != "detail" %}<a href="{{ url_for('detail',token=token) }}">View details →</a>{% endif %}

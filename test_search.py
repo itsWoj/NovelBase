@@ -80,3 +80,7 @@ class SearchTests(TestCase):
 
         page.text = title
         self.assertNotIn('alt="Cover of ', self.search("Story"))
+
+
+def tearDownModule():
+    app.extensions["library"].dispose()

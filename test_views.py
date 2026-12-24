@@ -121,3 +121,74 @@ class WebTests(TestCase):
         for client in (second, third):
             self.assertIn(TITLE, client.get("/library").text)
             self.assertIn("Low Water", client.get(location).text)
+
+    def range_form(self):
+        _, data = self.sample()
+        page = self.client.post("/library", data=data, follow_redirects=True)
+        form = BeautifulSoup(page.text, "html.parser").select_one("form.range")
+        return form["action"], dict(
+            first="1", last="3", **{x["name"]: x["value"] for x in form.select("input")}
+        )
+
+    def test_range_flow(self):
+        import worker
+
+        path, data = self.range_form()
+        self.assertEqual(
+            self.client.post(path, data=dict(data, csrf="wrong")).status_code, 403
+        )
+        self.assertEqual(
+            self.client.post(path, data=dict(data, first="4")).status_code, 400
+        )
+        self.assertEqual(
+            self.client.post(path, data=dict(data, version="bad")).status_code, 409
+        )
+        r = self.client.post(path, data=data, follow_redirects=True)
+        self.assertIn("Cancel job", r.text)
+        self.assertIn("Queued", r.text)
+        self.assertEqual(self.client.post("/jobs/1/cancel").status_code, 403)
+        r = self.client.post("/jobs/1/cancel", data=data, follow_redirects=True)
+        self.assertIn("Cancelled", r.text)
+        path, data = self.range_form()
+        self.client.post(path, data=data)
+        db = self.app.extensions["library"]
+        with patch("worker.fetch", return_value="<script>no</script>"):
+            worker.step(db)
+        worker.step(db)
+        worker.step(db)
+        page = self.client.get("/library/1").text
+        self.assertIn("Partial", page)
+        self.assertIn("Invalid chapter text", page)
+        self.assertIn("2 of 3 available", page)
+
+    def test_block_job(self):
+        path, data = self.range_form()
+        self.client.post(path, data=data)
+        runner = self.app.test_cli_runner()
+        for state in ["off", "on"]:
+            self.assertEqual(
+                runner.invoke(args=["source", "fixture", state]).exit_code, 0
+            )
+        self.assertIn("Blocked", self.client.get("/library/1").text)
+
+    def test_live_denies_acquisition(self):
+        with patch(
+            "app.search",
+            return_value=dict(
+                title="River",
+                url="https://novelphoenix.com/novel/river",
+                chapter_count=500,
+            ),
+        ):
+            r = self.client.get("/?q=River")
+            soup = BeautifulSoup(r.text, "html.parser")
+            page = self.client.post(
+                "/library",
+                data={x["name"]: x["value"] for x in soup.select("input[type=hidden]")},
+                follow_redirects=True,
+            )
+        self.assertNotIn("Save chapters", page.text)
+        _, data = self.range_form()
+        self.assertEqual(
+            self.client.post("/library/1/jobs", data=data).status_code, 403
+        )

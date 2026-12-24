@@ -34,7 +34,24 @@ The Flask factory applies Alembic migrations at startup. The default file is ins
 
 Set NOVELFINDER_SOURCE=fixture before starting for offline-only mode. From an activated shell, run `python -m flask --app app source novelphoenix off` to persistently block a provider, including saved details. Replace off with on after review. The fixture source name is fixture. Use the same database for both commands and server. A disabled source retains its saved rows.
 
-Only the original demo provides actual chapter titles. NovelPhoenix is metadata-only. No chapter content retrieval, downloads, EPUB or public deployment. The Wikisource candidate awaits [review](https://github.com/itsWoj/NovelBase/issues/1).
+Only the original demo provides actual chapter titles. NovelPhoenix is metadata-only. Chapter acquisition is local to the original demo. No third-party chapter downloads, EPUB or public deployment. The Wikisource candidate awaits [review](https://github.com/itsWoj/NovelBase/issues/1).
 
 ## License and scope
 Project code is under [Apache License 2.0](LICENSE). The original synthetic story is local test material. Its prose and existing SVGs are outside the code grant. Verify artwork provenance before distribution. No external book, cover or provider rights are granted. See [source review](SOURCE_REVIEW.md).
+
+## Saving demo chapters
+
+If upgrading, stop Flask and back up instance/library.sqlite before starting the new version. Migration 002 runs automatically. Start Flask as shown above. In a second terminal in the same checkout, run one worker with the same NOVELFINDER_DB setting as Flask.
+
+```sh
+. .venv/bin/activate
+python worker.py
+```
+
+Open **My library → The Clockwork Estuary** after adding the offline demo. Choose **From** and **Through**, then **Save chapters**. A queued job waits until the worker runs. Keep the worker running to process jobs. Ctrl+C stops it. Restart the same command to recover unfinished work. An abandoned claim expires in 30 seconds.
+
+The worker copies only this original story's text into SQLite. No chapter request goes to the Internet. Live NovelPhoenix continues to provide metadata only. No reader, EPUB or export is included.
+
+Each successful chapter is committed separately. Cancel preserves saved chapters. After a failure or cancellation select the range again to retry missing entries. Existing chapters with matching revision and evidence are skipped. Transient errors allow three attempts with waits of two and four seconds. Invalid or empty text fails without retries. Source disablement blocks active work. Re-enabling does not restart blocked jobs.
+
+Local limits are 25 chapters per request, 250 stored per owner, one active job per library item and 256 KiB per input chapter. The demo has only three chapters. Do not edit stored rows by hand. Back up the database with both processes stopped.

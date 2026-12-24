@@ -28,7 +28,7 @@ def connect(path):
 
     config = Config()
     config.set_main_option("script_location", str(Path(__file__).parent / "migrations"))
-    with engine.begin() as conn:
+    with engine.execution_options(writing=True).begin() as conn:
         config.attributes["connection"] = conn
         command.upgrade(config, "head")
     return engine
