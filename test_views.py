@@ -161,6 +161,34 @@ class WebTests(TestCase):
         self.assertIn("Invalid chapter text", page)
         self.assertIn("2 of 3 available", page)
 
+    def test_progress(self):
+        import worker
+        import time
+
+        path, data = self.range_form()
+        self.client.post(path, data=data)
+        db = self.app.extensions["library"]
+
+        def status():
+            return self.client.get("/jobs/1").text
+
+        self.assertEqual(self.client.get("/jobs/9").status_code, 404)
+        now = time.time()
+        with patch("acquisition.time.time", return_value=now + 12):
+            self.assertIn("python worker.py", status())
+        task = worker.claim(db, now)
+        self.assertIn("Processing chapter 1", status())
+        with patch("acquisition.time.time", return_value=now + 31):
+            self.assertIn("lease expired", status())
+        worker.finish(db, task, now, failure="Temporary source error", retry=True)
+        self.assertIn("Retry in", status())
+        self.client.post("/jobs/1/cancel", data=data)
+        page = status()
+        self.assertIn("Cancelled", page)
+        self.assertIn("Temporary source error", page)
+        self.assertNotIn("data-active", page)
+        self.assertIsNone(worker.claim(db, now + 35))
+
     def test_block_job(self):
         path, data = self.range_form()
         self.client.post(path, data=data)

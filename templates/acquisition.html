@@ -10,18 +10,10 @@
 {% else %}
 {% set active = progress and progress.job.state in ("queued","running") %}
 {% if progress %}
-<div role="status" {% if active %}data-active{% endif %}>
-<h3>Chapters {{ progress.job.first }}–{{ progress.job.last }} · {{ progress.job.state|capitalize }}</h3>
-<progress max="{{ progress.total }}" value="{{ progress.done }}" aria-label="Chapters available"></progress>
-<p>{{ progress.done }} of {{ progress.total }} available</p>
-{% for part in progress.parts %}
-<div>{{ part.position }}. {{ part.title }} · {{ "Already saved" if part.state=="skipped" else part.state|capitalize }}
-{% if part.error %} · {{ part.error }} (attempt {{ part.attempts }}){% endif %}</div>
-{% endfor %}
-</div>
+{% include "progress.html" %}
 {% endif %}
 {% if active %}
-<p>Keep the local worker running. Progress updates automatically.</p>
+<p id="poll-error" role="alert"></p>
 <form method="post" action="{{ url_for('cancel_job',job_id=progress.job.id) }}">
 <input type="hidden" name="csrf" value="{{ csrf() }}">
 <button>Cancel job</button>

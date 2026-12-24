@@ -107,3 +107,54 @@ def novel_search(title: str, *, transport=None) -> Novel | None:
     if novel:
         novel["url"] = response.url
     return novel
+
+
+def parse_catalog(pages, novel_url, expected):
+    """Parse supplied pages in order. Never fetch a page or follow a link."""
+    base = novel_url.rstrip("/") + "/"
+    chapters = {}
+    last = 1
+    for index, page in enumerate(pages, 1):
+        if index > last:
+            raise ParseChanged
+        for option in page.select('[aria-label="Chapter range"] option[value]'):
+            value = option["value"].strip()
+            if not value:
+                continue
+            match = re.search(r"[?&]page=([1-9][0-9]{0,5})(?:&|$)", value)
+            if match:
+                last = max(last, int(match[1]))
+            elif urljoin(base + "chapters", value) != base + "chapters":
+                raise ParseChanged
+        links = page.select("ul.chapter-list a")
+        if not links:
+            raise ParseChanged
+        for link in links:
+            url = urljoin(base + "chapters", link.get("href", "")).rstrip("/")
+            title = link.select_one(".chapter-title")
+            number = link.select_one(".chapter-no")
+            name = title.get_text(" ", strip=True) if title else ""
+            if (
+                not name
+                or not re.fullmatch(re.escape(base) + r"[a-zA-Z0-9_-]+", url)
+                or url == base + "chapters"
+            ):
+                raise ParseChanged
+            if number and not re.match(r"chapter\b", name, re.I):
+                name = f"{number.get_text(' ', strip=True)} {name}".strip()
+            if chapters.setdefault(url, name) != name:
+                raise ParseChanged
+    if (
+        len(pages) != last
+        or not chapters
+        or (expected is not None and len(chapters) != expected)
+    ):
+        raise ParseChanged
+    return list(chapters.items())
+
+
+def chapter_html(page):
+    content = page.select_one("div.chapter-content") or page.select_one("div#content")
+    if not content or not content.get_text(strip=True):
+        raise ParseChanged
+    return content.decode_contents()

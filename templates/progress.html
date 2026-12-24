@@ -1,0 +1,10 @@
+<div role="status" data-progress {% if progress.message %}data-active="{{ url_for('job_status',job_id=progress.job.id) }}"{% endif %}>
+<h3>Job #{{ progress.job.id }} · Chapters {{ progress.job.first }}–{{ progress.job.last }} · {{ progress.job.state|capitalize }}</h3>
+{% if progress.message %}<p>{{ progress.message }}</p>{% endif %}
+<progress max="{{ progress.total }}" value="{{ progress.done }}" aria-label="Chapters available"></progress>
+<p>{{ progress.done }} of {{ progress.total }} available</p>
+{% for part in progress.parts %}
+<div>{{ part.position }}. {{ part.title }} · {{ "Already saved" if part.state=="skipped" else part.state|capitalize }}
+{% if part.error %} · {{ part.error }} (attempt {{ part.attempts }}){% endif %}</div>
+{% endfor %}
+</div>

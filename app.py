@@ -190,6 +190,18 @@ def start_job(item_id):
     return redirect(url_for("saved", item_id=item_id, _anchor="acquisition"), 303)
 
 
+def job_status(job_id):
+    with database().connect() as conn:
+        job = aq.lookup(conn, job_id)
+        aq.catalog(conn, job.item)
+        progress = aq.summary(conn, job)
+    return (
+        render_template("progress.html", progress=progress),
+        200,
+        {"Cache-Control": "no-store"},
+    )
+
+
 def cancel_job(job_id):
     check_form()
     with database().connect() as conn:
@@ -261,6 +273,7 @@ def create_app(config=None):
     application.add_url_rule(
         "/jobs/<int:job_id>/cancel", methods=["POST"], view_func=cancel_job
     )
+    application.add_url_rule("/jobs/<int:job_id>", view_func=job_status)
     application.register_error_handler(aq.Invalid, lambda e: error(str(e), e.status))
     application.register_error_handler(
         403, lambda e: error("Form expired. Refresh and try again.", 403)

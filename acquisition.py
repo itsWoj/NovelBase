@@ -1,6 +1,8 @@
 """Local owner queue. Only original fixture text has an acquisition grant."""
 
 import hashlib
+import math
+import time
 import json
 import re
 from dataclasses import dataclass
@@ -157,7 +159,7 @@ def stop(c, job, state):
     )
     sql(
         c,
-        "UPDATE job_items SET state=:state,error=NULL WHERE job=:job AND state='pending'",
+        "UPDATE job_items SET state=:state WHERE job=:job AND state='pending'",
         state=state,
         job=job,
     )
@@ -186,7 +188,26 @@ def summary(c, row):
         "SELECT position,title,state,attempts,error FROM job_items WHERE job=:j ORDER BY position",
         j=row.id,
     ).all()
+    now = time.time()
+    message = ""
+    if row.state == "queued":
+        if row.retry_at > now:
+            message = f"Retry in {math.ceil(row.retry_at - now)} s."
+        else:
+            age = max(0, int(now - max(row.created, row.retry_at)))
+            message = f"Waiting for a worker · {age} s."
+            if age >= 10:
+                message += " Check that python worker.py is running with the same NOVELFINDER_DB as Flask."
+    elif row.state == "running":
+        part = next(p for p in parts if p.state == "pending")
+        remaining = math.ceil(row.expires - now)
+        message = (
+            f"Processing chapter {part.position} · attempt {part.attempts} · worker lease expires in {remaining} s."
+            if remaining > 0
+            else "Worker lease expired. Waiting for a worker to resume. Check python worker.py."
+        )
     return dict(
+        message=message,
         job=row,
         parts=parts,
         total=len(parts),
